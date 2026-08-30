@@ -1,0 +1,171 @@
+package com.example.anglemeasurer
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
+import com.example.anglemeasurer.ui.theme.AnimationConfig
+import com.example.anglemeasurer.ui.theme.CustomBrush
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AngleMeasurerTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    MeasureTest(Modifier.padding(innerPadding))
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+@Composable
+fun Digit(char: Char, isIncreasing: Boolean) {
+    AnimatedContent(
+        targetState = char,
+        transitionSpec = {
+            val direction = if (isIncreasing) 1 else -1
+            (slideInVertically(animationSpec = AnimationConfig.SlideIOAnimation) { height -> height * 5 * direction } +
+                    fadeIn(animationSpec = AnimationConfig.FadeIOAnimation)
+                    ).togetherWith(
+                slideOutVertically(animationSpec = AnimationConfig.SlideIOAnimation) { height -> -height * 5 * direction } +
+                        fadeOut(animationSpec = AnimationConfig.FadeIOAnimation)
+            ).apply {
+                targetContentZIndex = 1f
+            }
+        },
+        label = "DigitTransition"
+    ) { targetChar ->
+        val blurAmount by transition.animateDp(
+            transitionSpec = { tween(400) },
+            label = "BlurAnimation"
+        ) { state ->
+            if (state == EnterExitState.Visible) 0.dp else 8.dp
+        }
+
+        Text(
+            text = targetChar.toString(),
+            fontSize = 64.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.blur(blurAmount).padding(vertical = 10.dp)
+        )
+    }
+}
+
+@Preview
+@Composable
+fun Measure(value: Int = 0) {
+    var previousValue by remember { mutableIntStateOf(value) }
+    val isIncreasing = value >= previousValue
+
+    SideEffect {
+        previousValue = value
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.clipToBounds()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(vertical = 6.dp)
+                .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessLow))
+        ) {
+            val valueString = value.toString()
+            valueString.forEach { char ->
+                Digit(char = char, isIncreasing = isIncreasing)
+            }
+            Text(
+                text = "°",
+                fontSize = 64.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Vignettes: Overlaying with significant overlap
+        Column(modifier = Modifier.matchParentSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(20.dp) // Significant overlap (30dp into the text area)
+                    .background(CustomBrush.backgroundFade())
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(20.dp) // Significant overlap (30dp into the text area)
+                    .background(CustomBrush.backgroundFadeInvert())
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun MeasureTest(modifier: Modifier = Modifier) {
+    var count by remember { mutableIntStateOf(0) }
+    var scope = rememberCoroutineScope()
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Measure(value = count)
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(onClick = { count += 1 }) {
+            Text("Increment Angle")
+        }
+        Button(onClick = { count -= 1 }) {
+            Text("Decrement Angle")
+        }
+        var check by remember{
+            mutableStateOf(false)
+        }
+        Switch(checked=check, onCheckedChange = { check = it
+            CoroutineScope(Dispatchers.Main).launch {
+                incrementer(count)
+            }
+        })
+    }
+}
+
+suspend fun incrementer(num : MutableState<Int>){
+    num.value = num.value+10
+    delay(100)
+}
