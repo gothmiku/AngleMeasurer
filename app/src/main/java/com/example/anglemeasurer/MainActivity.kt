@@ -25,12 +25,9 @@ import androidx.compose.ui.unit.sp
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.theme.AnimationConfig
 import com.example.anglemeasurer.ui.theme.CustomBrush
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,14 +116,14 @@ fun Measure(value: Int = 0) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(20.dp) // Significant overlap (30dp into the text area)
+                    .height(30.dp) // Significant overlap (30dp into the text area)
                     .background(CustomBrush.backgroundFade())
             )
             Spacer(modifier = Modifier.weight(1f))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(20.dp) // Significant overlap (30dp into the text area)
+                    .height(30.dp) // Significant overlap (30dp into the text area)
                     .background(CustomBrush.backgroundFadeInvert())
             )
         }
@@ -137,7 +134,7 @@ fun Measure(value: Int = 0) {
 @Composable
 fun MeasureTest(modifier: Modifier = Modifier) {
     var count by remember { mutableIntStateOf(0) }
-    var scope = rememberCoroutineScope()
+    var sliderTimer by remember { mutableFloatStateOf(100f)}
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -158,14 +155,22 @@ fun MeasureTest(modifier: Modifier = Modifier) {
             mutableStateOf(false)
         }
         Switch(checked=check, onCheckedChange = { check = it
-            CoroutineScope(Dispatchers.Main).launch {
-                incrementer(count)
-            }
+
         })
+        Slider(value = sliderTimer,
+            modifier = Modifier.size(125.dp),
+            onValueChange = { sliderTimer = it.roundToInt().toFloat()},
+            valueRange=1f..100f,
+            steps = 100)
+        LaunchedEffect(check) {
+            while (check) {
+                delay(sliderTimer.toLong())
+                count = incrementer(count)
+            }
+        }
     }
 }
 
-suspend fun incrementer(num : MutableState<Int>){
-    num.value = num.value+10
-    delay(100)
+fun incrementer(num : Int) : Int{
+    return num+1
 }
