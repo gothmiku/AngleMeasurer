@@ -1,4 +1,4 @@
-package com.example.anglemeasurer.ui.theme
+package com.example.anglemeasurer.ui.animation
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring

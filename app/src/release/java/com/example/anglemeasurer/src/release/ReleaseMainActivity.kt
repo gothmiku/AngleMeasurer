@@ -1,4 +1,4 @@
-package com.example.anglemeasurer
+package com.example.anglemeasurer.src.release
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,19 +17,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
-import com.example.anglemeasurer.ui.theme.AnimationConfig
-import com.example.anglemeasurer.ui.theme.CustomBrush
+import com.example.anglemeasurer.ui.animation.AnimationConfig
+import com.example.anglemeasurer.ui.shapes.CustomBrush
 import kotlinx.coroutines.delay
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity() {
+class ReleaseMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -144,33 +142,5 @@ fun MeasureTest(modifier: Modifier = Modifier) {
         Measure(value = count)
 
         Spacer(modifier = Modifier.height(32.dp))
-
-        Button(onClick = { count += 1 }) {
-            Text("Increment Angle")
-        }
-        Button(onClick = { count -= 1 }) {
-            Text("Decrement Angle")
-        }
-        var check by remember{
-            mutableStateOf(false)
-        }
-        Switch(checked=check, onCheckedChange = { check = it
-
-        })
-        Slider(value = sliderTimer,
-            modifier = Modifier.size(125.dp),
-            onValueChange = { sliderTimer = it.roundToInt().toFloat()},
-            valueRange=1f..100f,
-            steps = 100)
-        LaunchedEffect(check) {
-            while (check) {
-                delay(sliderTimer.toLong())
-                count = incrementer(count)
-            }
-        }
     }
-}
-
-fun incrementer(num : Int) : Int{
-    return num+1
 }
