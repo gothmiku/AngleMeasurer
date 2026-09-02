@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.sp
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.animation.AnimationConfig
 import com.example.anglemeasurer.ui.shapes.CustomBrush
+import com.example.anglemeasurer.src.AngleViewModel
+import com.example.anglemeasurer.ui.shader.AngleVisualizer
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -33,8 +36,9 @@ class DebugMainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AngleMeasurerTheme {
+                val viewModel: AngleViewModel = viewModel()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MeasureTest(Modifier.padding(innerPadding))
+                    MeasureTest(viewModel, Modifier.padding(innerPadding))
                 }
             }
         }
@@ -130,7 +134,8 @@ fun Measure(value: Int = 0) {
 
 @Preview(showBackground = true)
 @Composable
-fun MeasureTest(modifier: Modifier = Modifier) {
+fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Modifier) {
+    val angleData by viewModel.angleData.collectAsState()
     var count by remember { mutableIntStateOf(0) }
     var sliderTimer by remember { mutableFloatStateOf(100f)}
 
@@ -139,33 +144,24 @@ fun MeasureTest(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Measure(value = count)
+        AngleVisualizer(angle = angleData.pitch.toFloat())
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Measure(value = angleData.pitch)
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Text("Pitch: ${angleData.pitch}°", fontSize = 20.sp)
+        Text("Roll: ${angleData.roll}°", fontSize = 20.sp)
+        Text("Azimuth: ${angleData.azimuth}°", fontSize = 20.sp)
 
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(onClick = { count += 1 }) {
-            Text("Increment Angle")
+            Text("Increment Angle (Manual)")
         }
-        Button(onClick = { count -= 1 }) {
-            Text("Decrement Angle")
-        }
-        var check by remember{
-            mutableStateOf(false)
-        }
-        Switch(checked=check, onCheckedChange = { check = it
-
-        })
-        Slider(value = sliderTimer,
-            modifier = Modifier.size(125.dp),
-            onValueChange = { sliderTimer = it.roundToInt().toFloat()},
-            valueRange=1f..100f,
-            steps = 100)
-        LaunchedEffect(check) {
-            while (check) {
-                delay(sliderTimer.toLong())
-                count = incrementer(count)
-            }
-        }
+        Measure(value = count)
     }
 }
 
