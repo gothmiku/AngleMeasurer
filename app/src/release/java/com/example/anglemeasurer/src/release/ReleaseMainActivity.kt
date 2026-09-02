@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.sp
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.animation.AnimationConfig
 import com.example.anglemeasurer.ui.shapes.CustomBrush
+import com.example.anglemeasurer.src.AngleViewModel
+import com.example.anglemeasurer.ui.shader.AngleVisualizer
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -33,8 +36,9 @@ class ReleaseMainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AngleMeasurerTheme {
+                val viewModel: AngleViewModel = viewModel()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MeasureTest(Modifier.padding(innerPadding))
+                    MeasureTest(viewModel, Modifier.padding(innerPadding))
                 }
             }
         }
@@ -130,16 +134,20 @@ fun Measure(value: Int = 0) {
 
 @Preview(showBackground = true)
 @Composable
-fun MeasureTest(modifier: Modifier = Modifier) {
+fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Modifier) {
+    val angleData by viewModel.angleData.collectAsState()
     var count by remember { mutableIntStateOf(0) }
-    var sliderTimer by remember { mutableFloatStateOf(100f)}
 
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Measure(value = count)
+        AngleVisualizer(angle = angleData.pitch.toFloat())
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Measure(value = angleData.pitch)
 
         Spacer(modifier = Modifier.height(32.dp))
     }
