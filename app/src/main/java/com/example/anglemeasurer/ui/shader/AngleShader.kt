@@ -16,68 +16,90 @@ import org.intellij.lang.annotations.Language
 const val ANGLE_SHADER_SRC = """
     uniform float2 uResolution;
     uniform float uAngle;
+    uniform float uBaselineAngle;
     uniform vec4 uFillColor;
+    uniform vec4 uBackgroundColor;
+
+    float taperedLine(vec2 p, vec2 a, vec2 b, float widthMax, bool isDiameter) {
+        vec2 pa = p - a, ba = b - a;
+        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+        float d = length(pa - ba * h);
+        
+        // Tapering logic
+        float taper = 0.0;
+        if (isDiameter) {
+            // Thick in the middle (h=0.5), thin at ends (h=0, h=1)
+            taper = 1.0 - abs(h - 0.5) * 2.0;
+        } else {
+            // Thick at center (h=0), thin at tip (h=1)
+            taper = 1.0 - h;
+        }
+        
+        // Smoothly fade the width and alpha
+        float width = widthMax * (0.2 + 0.8 * taper);
+        float alpha = taper;
+        
+        return smoothstep(width, width - 1.2 / min(uResolution.x, uResolution.y), d) * alpha;
+    }
 
     vec4 main(vec2 fragCoord) {
-        vec2 uv = (fragCoord - 0.5 * uResolution) / min(uResolution.x, uResolution.y);
+        float minRes = min(uResolution.x, uResolution.y);
+        vec2 uv = (fragCoord - 0.5 * uResolution) / minRes;
         float dist = length(uv);
         
-        if (dist > 0.45) {
-            return vec4(0.0);
-        }
+        // Soft circle boundary mask
+        float circleMask = smoothstep(0.452, 0.448, dist);
 
-        // Background of the circle
-        vec4 color = vec4(0.1, 0.1, 0.1, 0.3);
+        // Radial gradient: Transparent in center, increasing towards edge
+        float radialAlpha = smoothstep(0.0, 0.45, dist);
+        vec4 color = uBackgroundColor;
+        color.a *= (0.2 + 0.8 * radialAlpha);
 
         // Calculate current pixel angle in degrees [0, 360]
         float pixelAngle = degrees(atan(-uv.y, uv.x));
-        if (pixelAngle < 0.0) pixelAngle += 360.0;
+        pixelAngle = mod(pixelAngle + 360.0, 360.0);
 
-        // Target angle from sensors
-        float targetAngle = mod(uAngle, 360.0);
-        if (targetAngle < 0.0) targetAngle += 360.0;
+        // Normalized angles
+        float normBaseline = mod(uBaselineAngle + 360.0, 360.0);
+        float startAngle = normBaseline;
 
-        // Fill the gap between horizontal (0 degrees) and targetAngle
-        // Wedge from 0 to targetAngle
-        bool inGap = false;
-        float start = 0.0;
-        float end = targetAngle;
-        
-        if (targetAngle > 180.0) {
-            start = targetAngle;
-            end = 360.0;
+        // Sector fill logic
+        float angleDist = mod(pixelAngle - startAngle + 360.0, 360.0);
+        float totalAngle = uAngle;
+        float sectorMask = 0.0;
+        if (totalAngle >= 0.0) {
+            sectorMask = smoothstep(0.0, 0.5, angleDist) * smoothstep(totalAngle, totalAngle - 0.5, angleDist);
+        } else {
+            float revDist = mod(startAngle - pixelAngle + 360.0, 360.0);
+            sectorMask = smoothstep(0.0, 0.5, revDist) * smoothstep(-totalAngle, -totalAngle - 0.5, revDist);
         }
 
-        if (pixelAngle >= start && pixelAngle <= end) {
-            inGap = true;
-        }
-        
-        if (inGap) {
-            color = mix(color, uFillColor, 0.6);
-        }
+        // Apply sector fill with radial gradient
+        color = mix(color, uFillColor, 0.5 * sectorMask * radialAlpha);
 
-        // Draw horizontal diameter line (static)
-        if (abs(uv.y) < 0.004 && dist < 0.44) {
-            color = vec4(1.0, 1.0, 1.0, 1.0);
-        }
+        // Draw reference diameter line (rotates with baseline) - Tapered & Stylish
+        float baseRad = radians(uBaselineAngle);
+        vec2 baseDir = vec2(cos(baseRad), -sin(baseRad));
+        float referenceLine = taperedLine(uv, -baseDir * 0.44, baseDir * 0.44, 0.005, true);
+        color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), referenceLine);
 
-        // Draw rotating radius line
-        float rad = radians(uAngle);
-        vec2 dir = vec2(cos(rad), -sin(rad));
-        float projection = dot(uv, dir);
-        vec2 closestPoint = dir * clamp(projection, 0.0, 0.44);
-        if (length(uv - closestPoint) < 0.006) {
-            color = vec4(1.0, 1.0, 1.0, 1.0);
-        }
+        // Draw rotating radius line - Tapered & Stylish
+        float activeRad = radians(uBaselineAngle + uAngle);
+        vec2 endPoint = vec2(cos(activeRad), -sin(activeRad)) * 0.44;
+        float radiusLine = taperedLine(uv, vec2(0.0), endPoint, 0.005, false);
+        color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), radiusLine);
 
-        return color;
+        // Final application of boundary mask to ensure clean edges and no extra lines
+        return color * circleMask;
     }
 """
 
 @Composable
 fun AngleVisualizer(
     angle: Float,
+    baselineAngle: Float = 0f,
     fillColor: Color = Color.Red,
+    backgroundColor: Color = Color.Transparent,
     modifier: Modifier = Modifier.size(200.dp)
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -86,12 +108,13 @@ fun AngleVisualizer(
         Canvas(modifier = modifier) {
             shader.setFloatUniform("uResolution", size.width, size.height)
             shader.setFloatUniform("uAngle", angle)
+            shader.setFloatUniform("uBaselineAngle", baselineAngle)
             shader.setFloatUniform("uFillColor", fillColor.red, fillColor.green, fillColor.blue, fillColor.alpha)
+            shader.setFloatUniform("uBackgroundColor", backgroundColor.red, backgroundColor.green, backgroundColor.blue, backgroundColor.alpha)
             
             drawRect(brush = ShaderBrush(shader))
         }
     } else {
-        // Fallback for older versions if needed, or just a placeholder
         Canvas(modifier = modifier) {
             drawCircle(color = Color.Gray, radius = size.minDimension / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
         }

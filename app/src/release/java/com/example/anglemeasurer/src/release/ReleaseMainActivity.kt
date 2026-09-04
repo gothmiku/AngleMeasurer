@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -25,6 +26,7 @@ import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.animation.AnimationConfig
 import com.example.anglemeasurer.ui.shapes.CustomBrush
 import com.example.anglemeasurer.src.AngleViewModel
+import com.example.anglemeasurer.src.BaselineMode
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -44,9 +46,6 @@ class ReleaseMainActivity : ComponentActivity() {
         }
     }
 }
-
-
-
 
 
 @Composable
@@ -138,17 +137,14 @@ fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Mo
     val angleData by viewModel.angleData.collectAsState()
     var count by remember { mutableIntStateOf(0) }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        AngleVisualizer(angle = angleData.pitch.toFloat())
+    val baselineAngle = if (angleData.baseline == BaselineMode.HORIZONTAL) 0f else 90f
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Measure(value = angleData.pitch)
-
-        Spacer(modifier = Modifier.height(32.dp))
+    Box(contentAlignment = Center){
+        Measure(value = angleData.angle)
+        AngleVisualizer(
+            angle = angleData.angle.toFloat(),
+            baselineAngle = baselineAngle,
+            backgroundColor = MaterialTheme.colorScheme.background
+        )
     }
 }
