@@ -25,6 +25,8 @@ import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.animation.AnimationConfig
 import com.example.anglemeasurer.ui.shapes.CustomBrush
 import com.example.anglemeasurer.src.AngleViewModel
+import com.example.anglemeasurer.src.MeasurementMode
+import com.example.anglemeasurer.src.BaselineMode
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -144,17 +146,47 @@ fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Mo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        AngleVisualizer(angle = angleData.pitch.toFloat())
+        val baselineAngle = if (angleData.baseline == BaselineMode.HORIZONTAL) 0f else 90f
+        
+        AngleVisualizer(
+            angle = angleData.angle.toFloat(),
+            baselineAngle = baselineAngle,
+            backgroundColor = MaterialTheme.colorScheme.background
+        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Measure(value = angleData.pitch)
+        Measure(value = angleData.angle)
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Text("Pitch: ${angleData.pitch}°", fontSize = 20.sp)
-        Text("Roll: ${angleData.roll}°", fontSize = 20.sp)
-        Text("Azimuth: ${angleData.azimuth}°", fontSize = 20.sp)
+        Row {
+            Button(onClick = { viewModel.setMode(MeasurementMode.SIDEWAYS) }) {
+                Text("Sideways")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = { viewModel.setMode(MeasurementMode.FORWARD_BACKWARD) }) {
+                Text("Forward")
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        Row {
+            Button(onClick = { viewModel.setBaseline(BaselineMode.HORIZONTAL) }) {
+                Text("Horizontal")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = { viewModel.setBaseline(BaselineMode.VERTICAL) }) {
+                Text("Vertical")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Active Angle: ${angleData.angle}°", fontSize = 20.sp)
+        Text("Mode: ${angleData.mode}", fontSize = 16.sp)
+        Text("Baseline: ${angleData.baseline}", fontSize = 16.sp)
 
         Spacer(modifier = Modifier.height(32.dp))
 
