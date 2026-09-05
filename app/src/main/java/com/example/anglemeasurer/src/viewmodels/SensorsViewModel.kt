@@ -1,8 +1,12 @@
-package com.example.anglemeasurer.src
+package com.example.anglemeasurer.src.viewmodels
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.anglemeasurer.src.AngleData
+import com.example.anglemeasurer.src.AngleSensor
+import com.example.anglemeasurer.src.BaselineMode
+import com.example.anglemeasurer.src.MeasurementMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

@@ -25,12 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import com.example.anglemeasurer.ui.animation.AnimationConfig
 import com.example.anglemeasurer.ui.shapes.CustomBrush
-import com.example.anglemeasurer.src.AngleViewModel
+import com.example.anglemeasurer.src.viewmodels.AngleViewModel
 import com.example.anglemeasurer.src.BaselineMode
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 class ReleaseMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,13 +38,17 @@ class ReleaseMainActivity : ComponentActivity() {
             AngleMeasurerTheme {
                 val viewModel: AngleViewModel = viewModel()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MeasureTest(viewModel, Modifier.padding(innerPadding))
+                    MeasureTest(viewModel, Modifier.padding(innerPadding).fillMaxSize())
                 }
             }
         }
     }
 }
 
+@Composable
+fun SettingsFAB(){
+
+}
 
 @Composable
 fun Digit(char: Char, isIncreasing: Boolean) {
@@ -139,7 +141,7 @@ fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Mo
 
     val baselineAngle = if (angleData.baseline == BaselineMode.HORIZONTAL) 0f else 90f
 
-    Box(contentAlignment = Center){
+    Box(contentAlignment = Center, modifier = modifier){
         Measure(value = angleData.angle)
         AngleVisualizer(
             angle = angleData.angle.toFloat(),
