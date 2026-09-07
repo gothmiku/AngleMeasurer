@@ -10,18 +10,26 @@ import com.example.anglemeasurer.src.Settings
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = Settings(application)
 
-    // Just copy and paste this shi below to add new settings (check init as well)
     private val _lock = MutableLiveData<Boolean>()
-    val lock : LiveData<Boolean> get() = _lock
+    val lock: LiveData<Boolean> get() = _lock
 
-    init{
+    private val _isDarkMode = MutableLiveData<Boolean>()
+    val isDarkMode: LiveData<Boolean> get() = _isDarkMode
+
+    init {
         _lock.value = settings.Lock
+        _isDarkMode.value = settings.DarkMode
     }
 
-    fun switchLock(){
-        settings.Lock = !settings.Lock
-        _lock.value = !(_lock.value)!!
+    fun switchLock() {
+        val newVal = !settings.Lock
+        settings.Lock = newVal
+        _lock.value = newVal
     }
 
-
+    fun switchDarkMode() {
+        val newVal = !settings.DarkMode
+        settings.DarkMode = newVal
+        _isDarkMode.value = newVal
+    }
 }

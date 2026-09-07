@@ -20,12 +20,21 @@ class AngleViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _mode = MutableStateFlow(MeasurementMode.SIDEWAYS)
     private val _baseline = MutableStateFlow(BaselineMode.HORIZONTAL)
+    private val _isLocked = MutableStateFlow(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val angleData: StateFlow<AngleData> = combine(_mode, _baseline) { mode, baseline ->
-        mode to baseline
-    }.flatMapLatest { (mode, baseline) ->
-        angleSensor.getAngleData(mode, baseline)
+    val angleData: StateFlow<AngleData> = combine(_mode, _baseline, _isLocked) { mode, baseline, locked ->
+        Triple(mode, baseline, locked)
+    }.flatMapLatest { (mode, baseline, locked) ->
+        if (locked) {
+            // When locked, we don't emit new sensor data. 
+            // The stateIn will keep the last value.
+            // However, flatMapLatest will stop the previous flow.
+            // So we just return an empty flow or a flow that doesn't emit.
+            kotlinx.coroutines.flow.emptyFlow()
+        } else {
+            angleSensor.getAngleData(mode, baseline)
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -38,5 +47,9 @@ class AngleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBaseline(baseline: BaselineMode) {
         _baseline.value = baseline
+    }
+
+    fun setLocked(locked: Boolean) {
+        _isLocked.value = locked
     }
 }

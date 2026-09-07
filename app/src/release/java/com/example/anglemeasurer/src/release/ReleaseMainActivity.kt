@@ -5,18 +5,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,15 +34,27 @@ import com.example.anglemeasurer.src.BaselineMode
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
 import androidx.lifecycle.viewmodel.compose.viewModel
 
+import android.content.Intent
+import com.example.anglemeasurer.src.viewmodels.SettingsViewModel
+import com.example.anglemeasurer.src.AboutActivity
+import com.example.anglemeasurer.ui.FabMenu
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
+
 class ReleaseMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AngleMeasurerTheme {
+            val settingsViewModel: SettingsViewModel = viewModel()
+            val isDarkMode by settingsViewModel.isDarkMode.observeAsState(true)
+
+            AngleMeasurerTheme(darkTheme = isDarkMode) {
                 val viewModel: AngleViewModel = viewModel()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MeasureTest(viewModel, Modifier.padding(innerPadding).fillMaxSize())
+                    MeasureTest(viewModel, settingsViewModel, Modifier.padding(innerPadding).fillMaxSize())
                 }
             }
         }
@@ -78,6 +94,7 @@ fun Digit(char: Char, isIncreasing: Boolean) {
             text = targetChar.toString(),
             fontSize = 64.sp,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.blur(blurAmount).padding(vertical = 10.dp)
         )
     }
@@ -110,7 +127,8 @@ fun Measure(value: Int = 0) {
             Text(
                 text = "°",
                 fontSize = 64.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -135,18 +153,57 @@ fun Measure(value: Int = 0) {
 
 @Preview(showBackground = true)
 @Composable
-fun MeasureTest(viewModel: AngleViewModel = viewModel(), modifier: Modifier = Modifier) {
+fun MeasureTest(
+    viewModel: AngleViewModel = viewModel(),
+    settingsViewModel: SettingsViewModel = viewModel(),
+    modifier: Modifier = Modifier
+) {
     val angleData by viewModel.angleData.collectAsState()
-    var count by remember { mutableIntStateOf(0) }
+    val isLocked: Boolean by settingsViewModel.lock.observeAsState(false)
+    val isDarkMode: Boolean by settingsViewModel.isDarkMode.observeAsState(true)
+    val context = LocalContext.current
+
+    // Smooth the angle update
+    val smoothedAngle by animateFloatAsState(
+        targetValue = angleData.angle.toFloat(),
+        animationSpec = tween(500, easing = LinearOutSlowInEasing),
+        label = "SmoothedAngle"
+    )
 
     val baselineAngle = if (angleData.baseline == BaselineMode.HORIZONTAL) 0f else 90f
 
-    Box(contentAlignment = Center, modifier = modifier){
-        Measure(value = angleData.angle)
-        AngleVisualizer(
-            angle = angleData.angle.toFloat(),
-            baselineAngle = baselineAngle,
-            backgroundColor = MaterialTheme.colorScheme.background
-        )
+    Box(modifier = modifier) {
+        Box(contentAlignment = Center, modifier = Modifier.fillMaxSize()){
+            // Background Layer
+            Box(modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)) {
+                Measure(value = smoothedAngle.roundToInt())
+            }
+            // Top Layer
+            AngleVisualizer(
+                angle = smoothedAngle,
+                baselineAngle = baselineAngle,
+                backgroundColor = MaterialTheme.colorScheme.background
+            )
+        }
+
+        Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+            FabMenu(
+                isDarkMode = isDarkMode,
+                isLocked = isLocked,
+                onThemeToggle = { settingsViewModel.switchDarkMode() },
+                onAboutClick = {
+                    context.startActivity(Intent(context, AboutActivity::class.java))
+                },
+                onLockToggle = {
+                    settingsViewModel.switchLock()
+                    viewModel.setLocked(!isLocked)
+                },
+                onBaselineToggle = {
+                    val nextBaseline = if (angleData.baseline == BaselineMode.HORIZONTAL) 
+                        BaselineMode.VERTICAL else BaselineMode.HORIZONTAL
+                    viewModel.setBaseline(nextBaseline)
+                }
+            )
+        }
     }
 }

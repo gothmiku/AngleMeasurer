@@ -25,17 +25,13 @@ const val ANGLE_SHADER_SRC = """
         float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
         float d = length(pa - ba * h);
         
-        // Tapering logic
         float taper = 0.0;
         if (isDiameter) {
-            // Thick in the middle (h=0.5), thin at ends (h=0, h=1)
             taper = 1.0 - abs(h - 0.5) * 2.0;
         } else {
-            // Thick at center (h=0), thin at tip (h=1)
             taper = 1.0 - h;
         }
         
-        // Smoothly fade the width and alpha
         float width = widthMax * (0.2 + 0.8 * taper);
         float alpha = taper;
         
@@ -47,13 +43,17 @@ const val ANGLE_SHADER_SRC = """
         vec2 uv = (fragCoord - 0.5 * uResolution) / minRes;
         float dist = length(uv);
         
-        // Soft circle boundary mask
+        // Anti-aliased circle boundary
         float circleMask = smoothstep(0.452, 0.448, dist);
+        if (circleMask <= 0.0) return vec4(0.0);
 
-        // Radial gradient: Transparent in center, increasing towards edge
-        float radialAlpha = smoothstep(0.0, 0.45, dist);
+        // Radial Alpha Gradient: 0.0 at center, 1.0 at circumference
+        // To mask vignettes while keeping center clear for text
+        float radialAlpha = smoothstep(0.00, 0.44, dist);
+        
+        // Base background color (theme color)
         vec4 color = uBackgroundColor;
-        color.a *= (0.2 + 0.8 * radialAlpha);
+        color.a = radialAlpha; 
 
         // Calculate current pixel angle in degrees [0, 360]
         float pixelAngle = degrees(atan(-uv.y, uv.x));
@@ -74,22 +74,21 @@ const val ANGLE_SHADER_SRC = """
             sectorMask = smoothstep(0.0, 0.5, revDist) * smoothstep(-totalAngle, -totalAngle - 0.5, revDist);
         }
 
-        // Apply sector fill with radial gradient
-        color = mix(color, uFillColor, 0.5 * sectorMask * radialAlpha);
+        // Apply semi-transparent sector fill
+        color = mix(color, uFillColor, 0.4 * sectorMask);
 
-        // Draw reference diameter line (rotates with baseline) - Tapered & Stylish
+        // Draw reference diameter line - Tapered & Stylish
         float baseRad = radians(uBaselineAngle);
         vec2 baseDir = vec2(cos(baseRad), -sin(baseRad));
         float referenceLine = taperedLine(uv, -baseDir * 0.44, baseDir * 0.44, 0.005, true);
         color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), referenceLine);
 
-        // Draw rotating radius line - Tapered & Stylish
+        // Draw rotating radius line
         float activeRad = radians(uBaselineAngle + uAngle);
         vec2 endPoint = vec2(cos(activeRad), -sin(activeRad)) * 0.44;
         float radiusLine = taperedLine(uv, vec2(0.0), endPoint, 0.005, false);
         color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), radiusLine);
 
-        // Final application of boundary mask to ensure clean edges and no extra lines
         return color * circleMask;
     }
 """
