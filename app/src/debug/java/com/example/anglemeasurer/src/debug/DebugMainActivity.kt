@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -32,6 +37,7 @@ import com.example.anglemeasurer.src.viewmodels.AngleViewModel
 import com.example.anglemeasurer.src.MeasurementMode
 import com.example.anglemeasurer.src.BaselineMode
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
+import com.example.anglemeasurer.ui.shader.BackgroundVisualizer
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -53,10 +59,12 @@ class DebugMainActivity : ComponentActivity() {
             val settingsViewModel: SettingsViewModel = viewModel()
             val isDarkMode by settingsViewModel.isDarkMode.observeAsState(true)
 
-            AngleMeasurerTheme(darkTheme = isDarkMode) {
-                val viewModel: AngleViewModel = viewModel()
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MeasureTest(viewModel, settingsViewModel, Modifier.padding(innerPadding))
+            Crossfade(targetState = isDarkMode, label = "ThemeTransition") { dark ->
+                AngleMeasurerTheme(darkTheme = dark) {
+                    val viewModel: AngleViewModel = viewModel()
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        MeasureTest(viewModel, settingsViewModel, Modifier.padding(innerPadding))
+                    }
                 }
             }
         }
@@ -118,7 +126,22 @@ fun Measure(value: Int = 0) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(vertical = 6.dp)
+                .padding(vertical = 12.dp)
+                // Use a compositing alpha mask for high-quality immersive fading
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    // Mask the top and bottom with a transparent-to-opaque gradient
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.2f to Color.Black,
+                            0.8f to Color.Black,
+                            1f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessLow))
         ) {
             val valueString = value.toString()
@@ -130,23 +153,6 @@ fun Measure(value: Int = 0) {
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
-            )
-        }
-
-        // Vignettes: Overlaying with significant overlap
-        Column(modifier = Modifier.matchParentSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp) // Significant overlap (30dp into the text area)
-                    .background(CustomBrush.backgroundFade())
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp) // Significant overlap (30dp into the text area)
-                    .background(CustomBrush.backgroundFadeInvert())
             )
         }
     }
@@ -172,6 +178,9 @@ fun MeasureTest(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
+        // Global background animation
+        BackgroundVisualizer()
+
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -186,11 +195,12 @@ fun MeasureTest(
                     Measure(value = smoothedAngle.roundToInt())
                 }
                 
-                // Top Layer: The shader (Transparent in middle, opaque at edges to mask)
+                // Top Layer: The shader (Fully transparent background, on top to mask text artifacts)
                 AngleVisualizer(
                     angle = smoothedAngle,
                     baselineAngle = baselineAngle,
-                    backgroundColor = MaterialTheme.colorScheme.background
+                    fillColor = MaterialTheme.colorScheme.primary,
+                    lineColor = MaterialTheme.colorScheme.onBackground
                 )
             }
 
@@ -203,25 +213,24 @@ fun MeasureTest(
             }
         }
 
-        Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-            FabMenu(
-                isDarkMode = isDarkMode,
-                isLocked = isLocked,
-                onThemeToggle = { settingsViewModel.switchDarkMode() },
-                onAboutClick = {
-                    context.startActivity(Intent(context, AboutActivity::class.java))
-                },
-                onLockToggle = {
-                    settingsViewModel.switchLock()
-                    viewModel.setLocked(!isLocked)
-                },
-                onBaselineToggle = {
-                    val nextBaseline = if (angleData.baseline == BaselineMode.HORIZONTAL) 
-                        BaselineMode.VERTICAL else BaselineMode.HORIZONTAL
-                    viewModel.setBaseline(nextBaseline)
-                }
-            )
-        }
+        FabMenu(
+            isDarkMode = isDarkMode,
+            isLocked = isLocked,
+            onThemeToggle = { settingsViewModel.switchDarkMode() },
+            onAboutClick = {
+                context.startActivity(Intent(context, AboutActivity::class.java))
+            },
+            onLockToggle = {
+                val nextLockState = !isLocked
+                settingsViewModel.setLock(nextLockState)
+                viewModel.setLocked(nextLockState)
+            },
+            onBaselineToggle = {
+                val nextBaseline = if (angleData.baseline == BaselineMode.HORIZONTAL) 
+                    BaselineMode.VERTICAL else BaselineMode.HORIZONTAL
+                viewModel.setBaseline(nextBaseline)
+            }
+        )
     }
 }
 
