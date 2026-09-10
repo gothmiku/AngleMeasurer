@@ -6,11 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.anglemeasurer.src.viewmodels.SettingsViewModel
 import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 
 class AboutActivity : ComponentActivity() {
@@ -18,7 +23,9 @@ class AboutActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AngleMeasurerTheme {
+            val settingsViewModel: SettingsViewModel = viewModel()
+            val isDarkMode by settingsViewModel.isDarkMode.observeAsState(true)
+            AngleMeasurerTheme( darkTheme = isDarkMode) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(
                         modifier = Modifier
@@ -48,4 +55,12 @@ class AboutActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@Composable
+fun aboutPage(modifier:Modifier){
+    Row(){
+
+    }
+    Text(text = "Tips")
 }
