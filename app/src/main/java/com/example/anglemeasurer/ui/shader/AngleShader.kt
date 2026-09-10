@@ -18,7 +18,7 @@ const val ANGLE_SHADER_SRC = """
     uniform float uAngle;
     uniform float uBaselineAngle;
     uniform vec4 uFillColor;
-    uniform vec4 uBackgroundColor;
+    uniform vec4 uLineColor;
 
     float taperedLine(vec2 p, vec2 a, vec2 b, float widthMax, bool isDiameter) {
         vec2 pa = p - a, ba = b - a;
@@ -47,23 +47,15 @@ const val ANGLE_SHADER_SRC = """
         float circleMask = smoothstep(0.452, 0.448, dist);
         if (circleMask <= 0.0) return vec4(0.0);
 
-        // Radial Alpha Gradient: 0.0 at center, 1.0 at circumference
-        // To mask vignettes while keeping center clear for text
-        float radialAlpha = smoothstep(0.00, 0.44, dist);
-        
-        // Base background color (theme color)
-        vec4 color = uBackgroundColor;
-        color.a = radialAlpha; 
+        // Fully transparent background - allowing global animation to shine through
+        vec4 color = vec4(0.0); 
 
-        // Calculate current pixel angle in degrees [0, 360]
         float pixelAngle = degrees(atan(-uv.y, uv.x));
         pixelAngle = mod(pixelAngle + 360.0, 360.0);
 
-        // Normalized angles
         float normBaseline = mod(uBaselineAngle + 360.0, 360.0);
         float startAngle = normBaseline;
 
-        // Sector fill logic
         float angleDist = mod(pixelAngle - startAngle + 360.0, 360.0);
         float totalAngle = uAngle;
         float sectorMask = 0.0;
@@ -74,20 +66,17 @@ const val ANGLE_SHADER_SRC = """
             sectorMask = smoothstep(0.0, 0.5, revDist) * smoothstep(-totalAngle, -totalAngle - 0.5, revDist);
         }
 
-        // Apply semi-transparent sector fill
         color = mix(color, uFillColor, 0.4 * sectorMask);
 
-        // Draw reference diameter line - Tapered & Stylish
         float baseRad = radians(uBaselineAngle);
         vec2 baseDir = vec2(cos(baseRad), -sin(baseRad));
         float referenceLine = taperedLine(uv, -baseDir * 0.44, baseDir * 0.44, 0.005, true);
-        color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), referenceLine);
+        color = mix(color, uLineColor, referenceLine);
 
-        // Draw rotating radius line
         float activeRad = radians(uBaselineAngle + uAngle);
         vec2 endPoint = vec2(cos(activeRad), -sin(activeRad)) * 0.44;
         float radiusLine = taperedLine(uv, vec2(0.0), endPoint, 0.005, false);
-        color = mix(color, vec4(1.0, 1.0, 1.0, 1.0), radiusLine);
+        color = mix(color, uLineColor, radiusLine);
 
         return color * circleMask;
     }
@@ -98,7 +87,7 @@ fun AngleVisualizer(
     angle: Float,
     baselineAngle: Float = 0f,
     fillColor: Color = Color.Red,
-    backgroundColor: Color = Color.Transparent,
+    lineColor: Color = Color.White,
     modifier: Modifier = Modifier.size(200.dp)
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -109,7 +98,7 @@ fun AngleVisualizer(
             shader.setFloatUniform("uAngle", angle)
             shader.setFloatUniform("uBaselineAngle", baselineAngle)
             shader.setFloatUniform("uFillColor", fillColor.red, fillColor.green, fillColor.blue, fillColor.alpha)
-            shader.setFloatUniform("uBackgroundColor", backgroundColor.red, backgroundColor.green, backgroundColor.blue, backgroundColor.alpha)
+            shader.setFloatUniform("uLineColor", lineColor.red, lineColor.green, lineColor.blue, lineColor.alpha)
             
             drawRect(brush = ShaderBrush(shader))
         }
