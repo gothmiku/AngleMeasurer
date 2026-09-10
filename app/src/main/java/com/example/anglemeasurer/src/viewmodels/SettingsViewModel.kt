@@ -27,6 +27,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _lock.value = newVal
     }
 
+    fun setLock(locked: Boolean) {
+        settings.Lock = locked
+        _lock.value = locked
+    }
+
     fun switchDarkMode() {
         val newVal = !settings.DarkMode
         settings.DarkMode = newVal

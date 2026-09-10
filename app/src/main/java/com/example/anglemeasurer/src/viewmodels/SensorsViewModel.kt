@@ -15,12 +15,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
+import com.example.anglemeasurer.src.Settings
+
 class AngleViewModel(application: Application) : AndroidViewModel(application) {
     private val angleSensor = AngleSensor(application)
+    private val settings = Settings(application)
 
     private val _mode = MutableStateFlow(MeasurementMode.SIDEWAYS)
     private val _baseline = MutableStateFlow(BaselineMode.HORIZONTAL)
-    private val _isLocked = MutableStateFlow(false)
+    private val _isLocked = MutableStateFlow(settings.Lock)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val angleData: StateFlow<AngleData> = combine(_mode, _baseline, _isLocked) { mode, baseline, locked ->
