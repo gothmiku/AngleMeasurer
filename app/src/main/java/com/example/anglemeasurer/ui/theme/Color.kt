@@ -10,6 +10,12 @@ val Purple40 = Color(0xFF6650a4)
 val PurpleGrey40 = Color(0xFF625b71)
 val Pink40 = Color(0xFF7D5260)
 
-val backgroundDark = Color(0xFF000000)
+val backgroundDark = Color(0xFF2A2D34)
 
-val backgroundLight = Color(0xFFFFFFFF)
+val backgroundLight = Color(0xFFE0E5EC)
+
+val lightShadowLightTheme = Color(0xFFFFFFFF)
+val darkShadowLightTheme = Color(0xFFA3B1C6)
+
+val lightShadowDarkTheme = Color(0xFF363A40)
+val darkShadowDarkTheme = Color(0xFF1A1C1F)
