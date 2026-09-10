@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.anglemeasurer.ui.shapes.NeumorphicButton
 
@@ -22,26 +23,39 @@ fun FabMenu(
     onAboutClick: () -> Unit,
     onLockToggle: () -> Unit,
     onBaselineToggle: () -> Unit,
-    backgroundColor: Color = MaterialTheme.colorScheme.surface
+    backgroundColor: Color = MaterialTheme.colorScheme.background
 ) {
     var expanded by remember { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 45f else 0f, label = "FabRotation")
 
     Column(
         horizontalAlignment = Alignment.End,
-        modifier = Modifier.padding(16.dp)
+        modifier = Modifier
+            .fillMaxSize() // Fill parent to allow non-clipping shadows
+            .graphicsLayer(clip = false) 
     ) {
+        Spacer(modifier = Modifier.weight(1f))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .padding(bottom = 10.dp, end = 25.dp) // buffer for shadows
+                .graphicsLayer(clip = false)
         ) {
             AnimatedVisibility(
                 visible = expanded,
                 enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally()
+                exit = fadeOut() + shrinkHorizontally(),
+                modifier = Modifier.graphicsLayer(clip = false)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), // Increased spacing for shadows
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp) // Room for shadows on the sides
+                        .graphicsLayer(clip = false)
+                ) {
                     NeumorphicButton(
+                        modifier = Modifier.padding(vertical = 15.dp),
                         backgroundColor = backgroundColor,
                         onClick = onThemeToggle
                     ) {
@@ -52,6 +66,7 @@ fun FabMenu(
                     }
 
                     NeumorphicButton(
+                        modifier = Modifier.padding(vertical = 15.dp),
                         backgroundColor = backgroundColor,
                         onClick = onAboutClick
                     ) {
@@ -59,6 +74,7 @@ fun FabMenu(
                     }
 
                     NeumorphicButton(
+                        modifier = Modifier.padding(vertical = 15.dp),
                         backgroundColor = backgroundColor,
                         onClick = onLockToggle
                     ) {
@@ -70,6 +86,7 @@ fun FabMenu(
                     }
 
                     NeumorphicButton(
+                        modifier = Modifier.padding(vertical = 15.dp),
                         backgroundColor = backgroundColor,
                         onClick = onBaselineToggle
                     ) {
@@ -78,10 +95,10 @@ fun FabMenu(
                 }
             }
 
-            FloatingActionButton(
+            NeumorphicButton(
+                modifier = Modifier.padding(vertical = 15.dp),
                 onClick = { expanded = !expanded },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                backgroundColor = backgroundColor
             ) {
                 Icon(
                     Icons.Default.Add,
