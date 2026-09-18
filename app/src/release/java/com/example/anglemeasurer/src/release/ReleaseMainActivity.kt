@@ -1,5 +1,6 @@
 package com.example.anglemeasurer.src.release
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,8 +15,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Modifier
@@ -25,28 +30,27 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
-import com.example.anglemeasurer.ui.animation.AnimationConfig
-import com.example.anglemeasurer.ui.shapes.CustomBrush
-import com.example.anglemeasurer.src.viewmodels.AngleViewModel
+import com.example.anglemeasurer.src.AboutActivity
 import com.example.anglemeasurer.src.BaselineMode
+import com.example.anglemeasurer.src.viewmodels.AngleViewModel
+import com.example.anglemeasurer.src.viewmodels.SettingsViewModel
+import com.example.anglemeasurer.ui.FabMenu
+import com.example.anglemeasurer.ui.VibrationHandler
 import com.example.anglemeasurer.ui.shader.AngleVisualizer
 import com.example.anglemeasurer.ui.shader.BackgroundVisualizer
+import com.example.anglemeasurer.ui.shapes.CustomBrush
+import com.example.anglemeasurer.ui.shapes.NeumorphicButton
+import com.example.anglemeasurer.ui.animation.AnimationConfig
+import com.example.anglemeasurer.ui.theme.AngleMeasurerTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
-
-import android.content.Intent
-import com.example.anglemeasurer.src.viewmodels.SettingsViewModel
-import com.example.anglemeasurer.src.AboutActivity
-import com.example.anglemeasurer.ui.FabMenu
-import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.ui.platform.LocalContext
 import kotlin.math.roundToInt
 
 class ReleaseMainActivity : ComponentActivity() {
@@ -61,12 +65,6 @@ class ReleaseMainActivity : ComponentActivity() {
                 AngleMeasurerTheme(darkTheme = dark) {
                     val viewModel: AngleViewModel = viewModel()
                     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                        Box(modifier=Modifier.fillMaxSize(), contentAlignment = Center){
-                            Box(modifier = Modifier.sizeIn(minWidth = 100.dp,maxWidth = 400.dp, minHeight = 100.dp, maxHeight = 400.dp), contentAlignment = Center){
-                                BackgroundVisualizer(blobSize = 0.35f)
-                            }
-                        }
-
                         MeasureTest(viewModel, settingsViewModel, Modifier.padding(innerPadding).fillMaxSize())
                     }
                 }
@@ -120,7 +118,7 @@ fun Measure(value: Int = 0) {
     }
 
     Box(
-        contentAlignment = Alignment.Center,
+        contentAlignment = Center,
         modifier = Modifier.clipToBounds()
     ) {
         Row(
@@ -168,6 +166,8 @@ fun MeasureTest(
     val angleData by viewModel.angleData.collectAsState()
     val isLocked: Boolean by settingsViewModel.lock.observeAsState(false)
     val isDarkMode: Boolean by settingsViewModel.isDarkMode.observeAsState(true)
+    val targetAngle by settingsViewModel.targetAngle.observeAsState(0)
+    val isTargetEnabled by settingsViewModel.isTargetEnabled.observeAsState(false)
     val context = LocalContext.current
 
     // Smooth the angle update
@@ -177,12 +177,25 @@ fun MeasureTest(
         label = "SmoothedAngle"
     )
 
+    // Refactored Vibration Logic
+    VibrationHandler(
+        currentAngle = smoothedAngle.roundToInt(),
+        targetAngle = targetAngle,
+        isTargetEnabled = isTargetEnabled
+    )
+
     val baselineAngle = if (angleData.baseline == BaselineMode.HORIZONTAL) 0f else 90f
 
     Box(modifier = modifier) {
+        // Global background animation
+        BackgroundVisualizer()
+
         Box(contentAlignment = Center, modifier = Modifier.fillMaxSize()){
             // Background Layer: The measurement text (clipped to circle)
-
+            Box(modifier = Modifier.clip(CircleShape)) {
+                Measure(value = smoothedAngle.roundToInt())
+            }
+            
             // Top Layer: The shader (Fully transparent background, on top to mask text artifacts)
             AngleVisualizer(
                 angle = smoothedAngle,
@@ -190,9 +203,51 @@ fun MeasureTest(
                 fillColor = MaterialTheme.colorScheme.primary,
                 lineColor = MaterialTheme.colorScheme.onBackground
             )
+        }
 
-            Box(modifier = Modifier.clip(CircleShape)) {
-                Measure(value = smoothedAngle.roundToInt())
+        // Top Right Target Button
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(24.dp)
+        ) {
+            var showMenu by remember { mutableStateOf(false) }
+
+            NeumorphicButton(
+                backgroundColor = MaterialTheme.colorScheme.background,
+                onClick = { showMenu = true }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.TrackChanges,
+                    contentDescription = "Set Target",
+                    tint = if (isTargetEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                DropdownMenuItem(
+                    text = { Text("None") },
+                    onClick = {
+                        settingsViewModel.setTargetEnabled(false)
+                        showMenu = false
+                    }
+                )
+                listOf(0, 30, 45, 60, 90).forEach { angle ->
+                    DropdownMenuItem(
+                        text = { Text("$angle°") },
+                        onClick = {
+                            settingsViewModel.setTargetAngle(angle)
+                            settingsViewModel.setTargetEnabled(true)
+                            showMenu = false
+                        }
+                    )
+                }
             }
         }
 

@@ -15,4 +15,12 @@ class Settings(val context : Context){
         get() = settings.getBoolean("dark_mode", true)
         set(value) = settings.edit().putBoolean("dark_mode", value).apply()
 
+    var TargetAngle : Int
+        get() = settings.getInt("target_angle", 0)
+        set(value) = settings.edit().putInt("target_angle", value).apply()
+
+    var IsTargetEnabled : Boolean
+        get() = settings.getBoolean("is_target_enabled", false)
+        set(value) = settings.edit().putBoolean("is_target_enabled", value).apply()
+
 }

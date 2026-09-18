@@ -16,9 +16,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _isDarkMode = MutableLiveData<Boolean>()
     val isDarkMode: LiveData<Boolean> get() = _isDarkMode
 
+    private val _targetAngle = MutableLiveData<Int>()
+    val targetAngle: LiveData<Int> get() = _targetAngle
+
+    private val _isTargetEnabled = MutableLiveData<Boolean>()
+    val isTargetEnabled: LiveData<Boolean> get() = _isTargetEnabled
+
     init {
         _lock.value = settings.Lock
         _isDarkMode.value = settings.DarkMode
+        _targetAngle.value = settings.TargetAngle
+        _isTargetEnabled.value = settings.IsTargetEnabled
     }
 
     fun switchLock() {
@@ -36,5 +44,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val newVal = !settings.DarkMode
         settings.DarkMode = newVal
         _isDarkMode.value = newVal
+    }
+
+    fun setTargetAngle(angle: Int) {
+        settings.TargetAngle = angle
+        _targetAngle.value = angle
+    }
+
+    fun setTargetEnabled(enabled: Boolean) {
+        settings.IsTargetEnabled = enabled
+        _isTargetEnabled.value = enabled
     }
 }
