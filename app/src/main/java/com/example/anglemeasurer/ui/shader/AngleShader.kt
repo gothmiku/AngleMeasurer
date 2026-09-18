@@ -66,7 +66,10 @@ const val ANGLE_SHADER_SRC = """
             sectorMask = smoothstep(0.0, 0.5, revDist) * smoothstep(-totalAngle, -totalAngle - 0.5, revDist);
         }
 
-        color = mix(color, uFillColor, 0.4 * sectorMask);
+        // Apply semi-transparent sector fill with radial and angle-dependent fade
+        float fillRadialFade = smoothstep(0.45, 0.1, dist);
+        float angleFade = mix(1.0, 0.4, smoothstep(20.0, 30.0, abs(uAngle)));
+        color = mix(color, uFillColor, 0.5 * sectorMask * fillRadialFade * angleFade);
 
         float baseRad = radians(uBaselineAngle);
         vec2 baseDir = vec2(cos(baseRad), -sin(baseRad));
